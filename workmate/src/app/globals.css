@@ -1,0 +1,282 @@
+@import "tailwindcss";
+
+/* WORKMATE design tokens — dark (default) and light. */
+:root {
+  --bg: #0c0f0e;
+  --bg-elev: #131816;
+  --card: #161c1a;
+  --card-2: #1c2421;
+  --line: #24302b;
+  --text: #ecf2ef;
+  --muted: #8fa39a;
+  --faint: #5d6e66;
+  --brand: #2f8f5b;      /* forest green */
+  --brand-2: #1f6b43;
+  --live: #3ddc84;       /* bright active-clock green */
+  --live-glow: rgba(61, 220, 132, 0.28);
+  --danger: #ef4f4f;
+  --danger-2: #c53b3b;
+  --warn: #f3b33d;
+  --info: #5aa9e6;
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 10px 30px rgba(0, 0, 0, 0.35);
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --bg: #f3f6f4;
+  --bg-elev: #ffffff;
+  --card: #ffffff;
+  --card-2: #f0f4f2;
+  --line: #dbe4df;
+  --text: #0f1a15;
+  --muted: #5a6d64;
+  --faint: #8a9b93;
+  --brand: #237a4b;
+  --brand-2: #1a5e39;
+  --live: #17a85b;
+  --live-glow: rgba(23, 168, 91, 0.22);
+  --danger: #d63b3b;
+  --danger-2: #b52f2f;
+  --warn: #b7801a;
+  --info: #2c7fc0;
+  --shadow: 0 1px 2px rgba(16, 24, 20, 0.06), 0 8px 24px rgba(16, 24, 20, 0.06);
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-elev: var(--bg-elev);
+  --color-card: var(--card);
+  --color-card2: var(--card-2);
+  --color-line: var(--line);
+  --color-fg: var(--text);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-brand: var(--brand);
+  --color-brand2: var(--brand-2);
+  --color-live: var(--live);
+  --color-danger: var(--danger);
+  --color-warn: var(--warn);
+  --color-info: var(--info);
+  --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--text);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: none;
+}
+
+body {
+  min-height: 100dvh;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  box-shadow: var(--shadow);
+}
+
+.card-2 {
+  background: var(--card-2);
+  border-radius: 0.9rem;
+}
+
+.label {
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.input {
+  width: 100%;
+  background: var(--card-2);
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  padding: 0.75rem 0.9rem;
+  font-size: 16px; /* prevents iOS zoom on focus */
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 25%, transparent);
+}
+select.input {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 2rem;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.9rem;
+  padding: 0.8rem 1.1rem;
+  font-weight: 650;
+  font-size: 0.95rem;
+  transition: transform 0.08s ease, opacity 0.15s, background 0.15s;
+  user-select: none;
+}
+.btn:active {
+  transform: scale(0.98);
+}
+.btn:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.btn-primary {
+  background: var(--brand);
+  color: #fff;
+}
+.btn-primary:hover {
+  background: var(--brand-2);
+}
+.btn-ghost {
+  background: var(--card-2);
+  color: var(--text);
+  border: 1px solid var(--line);
+}
+.btn-danger {
+  background: var(--danger);
+  color: #fff;
+}
+
+.chip {
+  border: 1px solid var(--line);
+  background: var(--card-2);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 0.4rem 0.8rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.chip[data-on="true"] {
+  background: color-mix(in srgb, var(--brand) 22%, transparent);
+  border-color: var(--brand);
+  color: var(--text);
+}
+
+.live-dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 999px;
+  background: var(--live);
+  box-shadow: 0 0 0 0 var(--live-glow);
+  animation: pulse 1.8s infinite;
+}
+@keyframes pulse {
+  0% { box-shadow: 0 0 0 0 var(--live-glow); }
+  70% { box-shadow: 0 0 0 10px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+.clock-btn {
+  width: 100%;
+  border-radius: 1.4rem;
+  padding: 1.25rem;
+  font-size: 1.2rem;
+  font-weight: 750;
+  letter-spacing: 0.01em;
+  color: #fff;
+  transition: transform 0.1s ease, box-shadow 0.2s, opacity 0.2s;
+}
+.clock-btn:active {
+  transform: scale(0.985);
+}
+.clock-btn.in {
+  background: linear-gradient(180deg, #34b06f, var(--brand));
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--brand) 40%, transparent);
+}
+.clock-btn.out {
+  background: linear-gradient(180deg, #f26464, var(--danger-2));
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--danger) 35%, transparent);
+}
+.clock-btn:disabled {
+  opacity: 0.6;
+}
+
+.fade-in {
+  animation: fade 0.25s ease both;
+}
+@keyframes fade {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(2px);
+  z-index: 50;
+  animation: fade 0.15s ease both;
+}
+.sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 92dvh;
+  overflow-y: auto;
+  background: var(--bg-elev);
+  border-top-left-radius: 1.5rem;
+  border-top-right-radius: 1.5rem;
+  border: 1px solid var(--line);
+  z-index: 51;
+  padding: 1rem 1.1rem calc(1.25rem + env(safe-area-inset-bottom));
+  animation: slideup 0.22s ease both;
+}
+@media (min-width: 640px) {
+  .sheet {
+    left: 50%;
+    bottom: auto;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 32rem;
+    border-radius: 1.5rem;
+    animation: fade 0.18s ease both;
+  }
+}
+@keyframes slideup {
+  from { transform: translateY(30px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+.safe-bottom {
+  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+}
+.safe-top {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
