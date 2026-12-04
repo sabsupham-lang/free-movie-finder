@@ -36,31 +36,43 @@ async function shot(page, name) {
     p.on("pageerror", (e) => consoleErrors.push(`${who} pageerror: ${e.message}`));
   }
 
+  // Simulated Face ID: a platform passkey authenticator with user verification,
+  // like an iPhone's, attached to each person's browser.
+  async function faceId(ctx, page) {
+    const cdp = await ctx.newCDPSession(page);
+    await cdp.send("WebAuthn.enable");
+    await cdp.send("WebAuthn.addVirtualAuthenticator", {
+      options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+    });
+  }
+  await faceId(ctxA, A);
+  await faceId(ctxB, B);
+
   try {
     // --- Owner onboarding
     await A.goto(BASE + "/");
     check("signed-out visitor is sent to sign in", A.url().includes("/login"));
+    await shot(A, "00-login");
+    check("sign-in page has no password or email fields", (await A.locator("input").count()) === 0 && (await A.getByRole("button", { name: "Sign in with Face ID" }).count()) === 1);
     await A.goto(BASE + "/setup");
+    await A.getByText("Use your setup link").waitFor();
+    check("setup without the setup link is refused", true);
+    await A.goto(BASE + "/setup#WRONG-CODE-123456");
+    await A.reload();
+    await A.getByText("Create the owner account").waitFor();
+    await A.getByLabel("Your name").fill("Alex");
+    await A.getByRole("button", { name: "Create account with Face ID" }).click();
+    await A.getByText("setup link is not valid").waitFor();
+    check("a wrong owner setup link is rejected", true);
+    await A.goto(BASE + "/setup#" + SETUP_CODE);
+    await A.reload();
     await A.getByText("Create the owner account").waitFor();
     await shot(A, "01-setup");
+    check("owner sign-up asks only for a name", (await A.locator("input").count()) === 1);
     await A.getByLabel("Your name").fill("Alex");
-    await A.getByLabel("Email").fill("alex@example.test");
-    await A.getByLabel("Password", { exact: true }).fill("correct-horse-1");
-    await A.getByLabel("Confirm password").fill("correct-horse-1");
-    await A.getByLabel("Owner setup code").fill("WRONG-CODE-1234");
-    await A.getByRole("button", { name: "Create my account" }).click();
-    await A.getByText("setup code is not correct").waitFor();
-    check("wrong owner setup code is rejected", true);
-    await A.getByLabel("Owner setup code").fill(SETUP_CODE);
-    await A.getByRole("button", { name: "Create my account" }).click();
-    await A.getByText("Save these codes now").waitFor();
-    const codesA = (await A.locator(".font-mono span").allInnerTexts()).map((s) => s.trim());
-    check("owner receives 8 recovery codes", codesA.length === 8 && codesA.every((c) => /^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(c)));
-    await shot(A, "02-recovery-codes");
-    await A.getByLabel("I saved my recovery codes").check();
-    await A.getByRole("button", { name: "Continue to WORKMATE" }).click();
+    await A.getByRole("button", { name: "Create account with Face ID" }).click();
     await A.waitForURL("**/settings**");
-    check("owner is signed in after setup", true);
+    check("owner account created with Face ID and signed in (no password)", true);
 
     // --- Owner sets hourly rate
     const rateA = A.getByLabel("Hourly rate");
@@ -98,23 +110,23 @@ async function shot(page, name) {
     await B.goto(linkText);
     await B.getByText("You're invited").waitFor();
     await B.getByLabel("Your name").fill("Blake");
-    await B.getByLabel("Email").fill("blake@example.test");
-    await B.getByLabel("Password", { exact: true }).fill("battery-staple-2");
-    await B.getByLabel("Confirm password").fill("battery-staple-2");
-    await B.getByRole("button", { name: "Create my account" }).click();
-    await B.getByText("Save these codes now").waitFor();
-    const codesB = (await B.locator(".font-mono span").allInnerTexts()).map((s) => s.trim());
-    await B.getByLabel("I saved my recovery codes").check();
-    await B.getByRole("button", { name: "Continue to WORKMATE" }).click();
+    await B.getByRole("button", { name: "Create account with Face ID" }).click();
     await B.waitForURL("**/settings**");
     check("buddy can join with the invitation", true);
     check("buddy does not see the invite section (not owner)", (await B.getByText("Invite your buddy").count()) === 0);
 
     // Invitation is single-use
-    const C = await (await browser.newContext({ ...iphone })).newPage();
+    const ctxC = await browser.newContext({ ...iphone });
+    const C = await ctxC.newPage();
+    await faceId(ctxC, C);
     await C.goto(linkText);
     await C.getByText("Invitation not valid").waitFor();
     check("invitation link cannot be used twice", true);
+    // A stranger's phone (no WORKMATE passkey) cannot sign in
+    await C.goto(BASE + "/login");
+    await C.getByRole("button", { name: "Sign in with Face ID" }).click();
+    await C.locator("text=/no WORKMATE passkey|cancelled|not registered/i").first().waitFor();
+    check("a phone without a WORKMATE passkey cannot sign in", C.url().includes("/login"));
 
     // Buddy sets own rate and works a shift
     await B.getByLabel("Hourly rate").fill("31.25");
@@ -229,30 +241,29 @@ async function shot(page, name) {
     await shot(A, "11-dashboard-light");
     check("light mode applies", (await A.evaluate(() => document.documentElement.dataset.theme)) === "light");
 
-    // --- Password recovery with a code (buddy)
-    await ctxB.clearCookies();
-    await B.goto(BASE + "/recover");
-    await B.getByLabel("Email").fill("blake@example.test");
-    await B.getByLabel("Recovery code").fill(codesB[0].toLowerCase());
-    await B.getByLabel("New password").fill("new-password-xyz");
-    await B.getByRole("button", { name: "Reset password" }).click();
-    await B.getByText("Password changed.").waitFor();
-    await B.getByLabel("Recovery code").fill(codesB[0]);
-    await B.getByLabel("New password").fill("another-password-1");
-    await B.getByRole("button", { name: "Reset password" }).click();
-    await B.locator("text=/not valid|incorrect|didn't match|do not match|Too many/i").first().waitFor();
-    check("password recovery works and each code works once", true);
-    await B.goto(BASE + "/login");
-    await B.getByLabel("Email").fill("blake@example.test");
-    await B.getByLabel("Password").fill("new-password-xyz");
-    await B.getByRole("button", { name: "Sign in" }).click();
-    await B.waitForURL(BASE + "/");
-    check("buddy can log in with the new password", true);
+    // --- Passkeys in settings, sign out, sign back in with Face ID (buddy)
     await B.goto(BASE + "/settings");
+    await B.getByText("Face ID passkeys").waitFor();
+    await B.getByText("Added ").first().waitFor();
+    check("settings lists the buddy's own passkey only", (await B.getByText("Added ").count()) === 1);
+    await B.getByRole("button", { name: "Add a passkey on this device" }).click();
+    await B.getByText("already has a WORKMATE passkey").waitFor();
+    check("the same device can't register a duplicate passkey", true);
     await B.getByRole("button", { name: "Sign out", exact: true }).click();
     await B.waitForURL("**/login");
     await B.goto(BASE + "/history");
     check("logout works and protects pages", B.url().includes("/login"));
+    await B.getByRole("button", { name: "Sign in with Face ID" }).click();
+    await B.waitForURL(BASE + "/");
+    await B.goto(BASE + "/history");
+    await B.getByText("Shift history").waitFor();
+    check("buddy signs back in with Face ID and sees only their own data", (await B.locator("text=/\\$31\\.25\\/hr/").count()) >= 1 && (await B.locator("text=/20\\.50/").count()) === 0);
+    await ctxA.clearCookies();
+    await A.goto(BASE + "/login");
+    await A.getByRole("button", { name: "Sign in with Face ID" }).click();
+    await A.waitForURL(BASE + "/");
+    await A.getByText(/Good (morning|afternoon|evening), Alex/).waitFor();
+    check("owner signs back in with Face ID as the owner (not the buddy)", true);
 
     // --- Layout: nothing overflows horizontally at iPhone width
     for (const p of ["/", "/clock", "/history", "/analytics", "/paychecks", "/settings"]) {

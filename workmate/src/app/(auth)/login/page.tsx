@@ -1,9 +1,9 @@
 "use client";
-import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useSupabase, useIsConfigured } from "@/components/ConfigProvider";
+import { startAuthentication, browserSupportsWebAuthn } from "@simplewebauthn/browser";
+import { useIsConfigured } from "@/components/ConfigProvider";
 import { AuthFrame } from "@/components/AuthFrame";
-import { Banner, Field, Spinner } from "@/components/ui";
+import { Banner, Spinner } from "@/components/ui";
 
 export default function LoginPage() {
   const configured = useIsConfigured();
@@ -11,54 +11,45 @@ export default function LoginPage() {
 }
 
 function Login() {
-  const sb = useSupabase();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [ownerMissing, setOwnerMissing] = useState(false);
+  const [supported, setSupported] = useState(true);
+  useEffect(() => setSupported(browserSupportsWebAuthn()), []);
 
-  useEffect(() => {
-    fetch("/api/setup-status").then((r) => r.json()).then((s) => setOwnerMissing(s.databaseReady && !s.ownerExists)).catch(() => {});
-    if (new URLSearchParams(location.search).get("error") === "link") setErr("That link is invalid or expired.");
-  }, []);
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  async function signIn() {
     setBusy(true);
     setErr(null);
-    const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
-    if (error) {
+    try {
+      const r = await fetch("/api/passkey/login/options", { method: "POST" });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || "Could not start sign-in.");
+      let response;
+      try {
+        response = await startAuthentication({ optionsJSON: j.options });
+      } catch (e) {
+        throw new Error((e as Error).name === "NotAllowedError" ? "Face ID was cancelled, or this phone has no WORKMATE passkey." : (e as Error).message);
+      }
+      const v = await fetch("/api/passkey/login/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ challengeId: j.challengeId, response }) });
+      const vj = await v.json();
+      if (!v.ok) throw new Error(vj.error || "Sign-in failed.");
+      window.location.href = "/";
+    } catch (e) {
+      setErr((e as Error).message);
       setBusy(false);
-      setErr(/invalid/i.test(error.message) ? "Email or password is incorrect." : error.message);
-      return;
     }
-    window.location.href = "/";
   }
 
   return (
     <AuthFrame title="Sign in" sub="Welcome back.">
-      {ownerMissing && (
-        <div className="mb-4">
-          <Banner tone="info" icon="user">
-            No accounts exist yet. <Link className="underline font-semibold" href="/setup">Create the owner account</Link>.
-          </Banner>
+      {!supported ? (
+        <Banner tone="warn" icon="alert">This browser can&apos;t use Face ID passkeys. Open WORKMATE in Safari on your iPhone.</Banner>
+      ) : (
+        <div className="space-y-4">
+          <button className="btn btn-primary w-full !py-4 !text-lg" onClick={signIn} disabled={busy}>{busy ? <Spinner /> : "Sign in with Face ID"}</button>
+          {err && <Banner tone="danger" icon="alert">{err}</Banner>}
         </div>
       )}
-      <form onSubmit={submit} className="space-y-3.5">
-        <Field label="Email">
-          <input className="input" type="email" autoComplete="email" inputMode="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        </Field>
-        <Field label="Password">
-          <input className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-        </Field>
-        {err && <Banner tone="danger" icon="alert">{err}</Banner>}
-        <button className="btn btn-primary w-full !py-3.5" disabled={busy}>{busy ? <Spinner /> : "Sign in"}</button>
-      </form>
-      <div className="mt-6 flex justify-between text-sm">
-        <Link href="/recover" className="text-live font-semibold">Forgot password?</Link>
-        <span className="text-muted">Invite only</span>
-      </div>
+      <p className="mt-6 text-sm text-muted">Invite only. New here? Open the invitation link you were sent.</p>
     </AuthFrame>
   );
 }

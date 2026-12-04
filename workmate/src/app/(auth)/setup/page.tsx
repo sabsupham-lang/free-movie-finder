@@ -11,7 +11,10 @@ type Status = { configured: boolean; databaseReady?: boolean; ownerExists: boole
 export default function SetupPage() {
   const configured = useIsConfigured();
   const [st, setSt] = useState<Status | null>(null);
+  const [code, setCode] = useState("");
   useEffect(() => {
+    // The setup code travels in the link's # part, so it never reaches server logs.
+    setCode(decodeURIComponent(location.hash.replace(/^#/, "")).trim());
     fetch("/api/setup-status").then((r) => r.json()).then(setSt).catch(() => setSt({ configured: false, ownerExists: false, setupCodeConfigured: false }));
   }, []);
 
@@ -34,9 +37,15 @@ export default function SetupPage() {
     );
   if (!st.setupCodeConfigured)
     return <AuthFrame title="Setup code missing"><Banner tone="warn" icon="alert">The owner setup code hasn&apos;t been configured on the server (WORKMATE_SETUP_CODE).</Banner></AuthFrame>;
+  if (!code)
+    return (
+      <AuthFrame title="Use your setup link">
+        <Banner tone="info" icon="lock">Open the exact owner setup link you were given. It only works once, to create the first account.</Banner>
+      </AuthFrame>
+    );
   return (
     <AuthFrame title="Create the owner account" sub="You'll be able to invite one more person after this.">
-      <RegisterForm kind="owner" />
+      <RegisterForm kind="owner" setupCode={code} />
     </AuthFrame>
   );
 }

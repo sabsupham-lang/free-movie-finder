@@ -1,6 +1,7 @@
 # WORKMATE 1.0
 
 Private time clock, earnings and paycheck tracker for exactly two people.
+No passwords: each person signs in with Face ID (a passkey saved in iCloud Keychain).
 Next.js (App Router) + Supabase (Postgres, Auth, Row Level Security), hosted on Vercel's free plan.
 
 ## How it is put together
@@ -20,7 +21,7 @@ Next.js (App Router) + Supabase (Postgres, Auth, Row Level Security), hosted on 
 | Name | Where it comes from |
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `POSTGRES_URL_NON_POOLING` | Added automatically when Supabase is connected through Vercel Storage |
-| `WORKMATE_SETUP_CODE` | A random code; needed once to create the owner account |
+| `WORKMATE_SETUP_CODE` | A random code, delivered to the owner as a one-tap link `/setup#<code>`; works once |
 | `CRON_SECRET` | A random value; protects the daily keep-alive request |
 
 Nothing secret is stored in this repository.
@@ -29,7 +30,7 @@ Nothing secret is stored in this repository.
 
 ```
 npm run test:unit        # earnings engine (28)
-npm run test:db          # database security + clock integrity on real PostgreSQL (39); needs local Postgres on :54329
+npm run test:db          # database security, clock integrity and passkeys on real PostgreSQL (46); needs local Postgres on :54329
 node tests/e2e/app.e2e.cjs http://localhost:3210   # two-user iPhone browser test against tests/e2e/fake-supabase.mjs
 ```
 

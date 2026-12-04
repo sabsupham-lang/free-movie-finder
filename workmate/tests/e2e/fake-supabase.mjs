@@ -18,6 +18,7 @@ export const SERVICE_KEY = sign({ role: "service_role", iss: "fake" });
 
 const pool = new pg.Pool({ connectionString: DB, max: 10 });
 const refresh = new Map();
+const otps = new Map();
 
 function b64(o) {
   return Buffer.from(JSON.stringify(o)).toString("base64url");
@@ -129,6 +130,23 @@ async function auth(req, res, path, url) {
       return send(res, 500, { code: 500, msg: "Database error saving new user" });
     }
   }
+  if (path === "/auth/v1/admin/generate_link" && req.method === "POST") {
+    if (claims?.role !== "service_role") return send(res, 403, { msg: "User not allowed" });
+    const body = await readBody(req);
+    const r = await pool.query("select * from auth.users where lower(email) = lower($1)", [body.email]);
+    if (!r.rows[0]) return send(res, 404, { msg: "User not found" });
+    const hashed = randomBytes(20).toString("hex");
+    otps.set(hashed, { uid: r.rows[0].id, exp: Date.now() + 60000 });
+    return send(res, 200, { ...userJson(r.rows[0]), action_link: "http://fake/verify", email_otp: "000000", hashed_token: hashed, redirect_to: "", verification_type: "magiclink" });
+  }
+  if (path === "/auth/v1/verify" && req.method === "POST") {
+    const body = await readBody(req);
+    const o = otps.get(body.token_hash);
+    otps.delete(body.token_hash);
+    if (!o || o.exp < Date.now()) return send(res, 403, { code: 403, error_code: "otp_expired", msg: "Token has expired or is invalid" });
+    const r = await pool.query("select * from auth.users where id = $1", [o.uid]);
+    return send(res, 200, session(r.rows[0]));
+  }
   if (path.startsWith("/auth/v1/admin/users")) {
     if (claims?.role !== "service_role") return send(res, 403, { msg: "User not allowed" });
     const id = path.split("/")[5];
@@ -147,6 +165,10 @@ async function auth(req, res, path, url) {
       if (body.password) await pool.query("update auth.users set encrypted_password = extensions.crypt($2, extensions.gen_salt('bf')) where id = $1", [id, body.password]);
       const r = await pool.query("select * from auth.users where id = $1", [id]);
       return send(res, 200, userJson(r.rows[0]));
+    }
+    if (req.method === "GET" && id) {
+      const r = await pool.query("select * from auth.users where id = $1", [id]);
+      return r.rows[0] ? send(res, 200, userJson(r.rows[0])) : send(res, 404, { msg: "User not found" });
     }
     if (req.method === "DELETE" && id) {
       await pool.query("delete from auth.users where id = $1", [id]);
@@ -240,7 +262,10 @@ async function rest(req, res, path, url) {
         if (Array.isArray(v)) return v.length && v.every((x) => typeof x === "string") ? v : JSON.stringify(v);
         return v !== null && typeof v === "object" ? JSON.stringify(v) : v;
       });
-      const sql = `select to_json(public.${fn}(${keys.map((k, i) => `${k} => $${i + 1}`).join(", ")})) as r`;
+      const call = `public.${fn}(${keys.map((k, i) => `${k} => $${i + 1}`).join(", ")})`;
+      const setof = (await pool.query("select bool_or(proretset) s from pg_proc where proname = $1 and pronamespace = 'public'::regnamespace", [fn])).rows[0]?.s;
+      // Like PostgREST: set-returning functions give a JSON array.
+      const sql = setof ? `select coalesce(json_agg(x), '[]'::json) as r from ${call} x` : `select to_json(${call}) as r`;
       const r = await asRole(claims, (c) => c.query(sql, params));
       return send(res, 200, r.rows[0].r);
     }

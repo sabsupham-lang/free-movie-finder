@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { DateTime } from "luxon";
 import { useWork } from "@/components/WorkData";
 import { useSupabase } from "@/components/ConfigProvider";
@@ -8,7 +8,7 @@ import { isValidMoneyInput, formatMoney } from "@/lib/money";
 import { isValidTimeZone } from "@/lib/periods";
 import { downloadBlob, shiftsToCsv } from "@/lib/reports";
 import type { PaySettings } from "@/lib/types";
-import { RecoveryCodes } from "@/components/RecoveryCodes";
+import { startRegistration } from "@simplewebauthn/browser";
 
 const CURRENCIES = ["USD", "CAD", "EUR", "GBP", "AUD", "NZD", "MXN", "JPY", "INR", "PHP", "BRL", "ZAR", "CHF", "SEK", "NOK", "DKK", "PLN", "SGD", "HKD"];
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -260,7 +260,7 @@ function ProfileCard() {
             </button>
           </div>
         </Field>
-        <div className="text-sm text-muted">Signed in as {w.email}{w.profile?.is_owner ? " · owner" : ""}</div>
+        <div className="text-sm text-muted">Signed in with Face ID{w.profile?.is_owner ? " · owner" : ""}</div>
         {msg && <div className="text-xs text-muted">{msg}</div>}
       </div>
     </Card>
@@ -344,34 +344,41 @@ function InviteCard() {
 
 function SecurityCard() {
   const sb = useSupabase();
-  const [remaining, setRemaining] = useState<number | null>(null);
-  const [codes, setCodes] = useState<string[] | null>(null);
-  const [pw, setPw] = useState("");
+  const [keys, setKeys] = useState<{ id: string; device_name: string; created_at: string; last_used_at: string | null }[] | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    sb.rpc("recovery_codes_remaining").then(({ data }) => setRemaining((data as number) ?? 0));
-  }, [sb, codes]);
+  const load = useCallback(() => {
+    sb.rpc("list_passkeys").then(({ data }) => setKeys((data as typeof keys) ?? []));
+  }, [sb]);
+  useEffect(load, [load]);
 
-  async function newCodes() {
-    if (remaining && !confirm("Create new recovery codes? Your old codes will stop working.")) return;
+  async function addPasskey() {
+    setMsg(null);
     setBusy(true);
-    const r = await fetch("/api/recovery-codes", { method: "POST" });
-    const j = await r.json();
-    setBusy(false);
-    if (r.ok) setCodes(j.codes);
-    else setMsg({ ok: false, text: j.error });
+    try {
+      const r = await fetch("/api/passkey/add", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ step: "options" }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error);
+      const response = await startRegistration({ optionsJSON: j.options });
+      const v = await fetch("/api/passkey/add", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ step: "verify", challengeId: j.challengeId, response }) });
+      const vj = await v.json();
+      if (!v.ok) throw new Error(vj.error);
+      setMsg({ ok: true, text: "Passkey added." });
+      load();
+    } catch (e) {
+      const err = e as Error;
+      setMsg({ ok: false, text: err.name === "InvalidStateError" ? "This device already has a WORKMATE passkey." : err.name === "NotAllowedError" ? "Cancelled." : err.message });
+    } finally {
+      setBusy(false);
+    }
   }
 
-  async function changePassword() {
-    setMsg(null);
-    if (pw.length < 10) return setMsg({ ok: false, text: "Use at least 10 characters." });
-    setBusy(true);
-    const { error } = await sb.auth.updateUser({ password: pw });
-    setBusy(false);
-    setPw("");
-    setMsg(error ? { ok: false, text: error.message } : { ok: true, text: "Password changed." });
+  async function remove(id: string) {
+    if (!confirm("Remove this passkey? That device will no longer be able to sign in.")) return;
+    const { error } = await sb.rpc("delete_passkey", { p_id: id });
+    if (error) setMsg({ ok: false, text: error.message.includes("LAST_PASSKEY") ? "You can't remove your only passkey." : error.message });
+    load();
   }
 
   async function signOut(scope: "local" | "global") {
@@ -383,23 +390,24 @@ function SecurityCard() {
   }
 
   return (
-    <Card title="Account & security">
+    <Card title="Sign-in & security">
       <div className="space-y-4">
         <div>
-          <div className="text-sm font-semibold">Recovery codes</div>
-          <p className="text-xs text-muted mt-0.5">Reset a forgotten password without email. {remaining !== null && `${remaining} unused code${remaining === 1 ? "" : "s"} left.`}</p>
-          {codes ? <div className="mt-2"><RecoveryCodes codes={codes} /></div> : (
-            <button className="btn btn-ghost w-full mt-2" disabled={busy} onClick={newCodes}>
-              <Icon name="lock" size={18} /> {remaining ? "Create new recovery codes" : "Create recovery codes"}
-            </button>
-          )}
-        </div>
-        <Field label="Change password">
-          <div className="flex gap-2">
-            <input type="password" aria-label="New password" autoComplete="new-password" className="input" placeholder="New password (10+ characters)" value={pw} onChange={(e) => setPw(e.target.value)} />
-            <button className="btn btn-ghost" disabled={busy || !pw} onClick={changePassword}>Save</button>
+          <div className="text-sm font-semibold">Face ID passkeys</div>
+          <p className="text-xs text-muted mt-0.5">No passwords. Your passkey is saved in iCloud Keychain, so a new iPhone on the same Apple ID can sign in too. Add one here for any other device you use.</p>
+          <div className="mt-2 space-y-2">
+            {keys === null ? <Spinner /> : keys.map((k) => (
+              <div key={k.id} className="flex items-center justify-between rounded-xl bg-[var(--card-2)] px-3 py-2 text-sm">
+                <span>
+                  <span className="font-semibold">{k.device_name}</span>
+                  <span className="block text-xs text-muted">Added {DateTime.fromISO(k.created_at).toLocaleString(DateTime.DATE_MED)}{k.last_used_at ? ` · last used ${DateTime.fromISO(k.last_used_at).toRelative()}` : ""}</span>
+                </span>
+                {keys.length > 1 && <button className="p-2 text-muted" aria-label={`Remove ${k.device_name} passkey`} onClick={() => remove(k.id)}><Icon name="trash" size={18} /></button>}
+              </div>
+            ))}
           </div>
-        </Field>
+          <button className="btn btn-ghost w-full mt-2" disabled={busy} onClick={addPasskey}><Icon name="lock" size={18} /> Add a passkey on this device</button>
+        </div>
         {msg && <Banner tone={msg.ok ? "ok" : "danger"} icon={msg.ok ? "check" : "alert"}>{msg.text}</Banner>}
         <div className="grid grid-cols-2 gap-2">
           <button className="btn btn-ghost" onClick={() => signOut("local")}>Sign out</button>
