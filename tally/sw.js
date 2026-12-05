@@ -1,6 +1,6 @@
 // Tally service worker: keeps the app working offline. Data never passes through here; it lives in the page's local storage.
-const CACHE = "tally-v1";
-const ASSETS = ["/", "/manifest.webmanifest", "/icon-180.png", "/icon-512.png"];
+const CACHE = "tally-v2";
+const ASSETS = ["/", "/manifest.webmanifest", "/icon-180.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)));
   self.skipWaiting();
