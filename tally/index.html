@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'">
+<title>Tally</title>
+<meta name="description" content="Private time clock and paycheck tracker. Your data stays on your phone.">
+<meta name="theme-color" content="#0a0c10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tally">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" href="/icon-180.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<style>
+/* Tally: private time clock and paycheck tracker for one person. Everything is stored on the device. */
+:root{color-scheme:dark;--bg:#0a0c10;--elev:#10131a;--card:#12151c;--card2:#181c25;--line:#232836;--ink:#eef1f6;--muted:#8b93a7;--faint:#5b6275;--brand:#2f9e6e;--live:#3ddc97;--glow:rgba(61,220,151,.28);--red:#f2555a;--gold:#e8b04b;--blue:#6ea8fe;--top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg)}
+body{margin:0;color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip;min-height:100dvh;background:radial-gradient(520px 320px at 50% -80px,rgba(47,158,110,.32),transparent 70%),radial-gradient(420px 320px at 100% 105%,rgba(110,168,254,.12),transparent 70%),var(--bg) fixed}
+#app{max-width:520px;margin:0 auto;min-height:100dvh}
+header{display:flex;align-items:center;justify-content:space-between;padding:calc(var(--top) + 14px) 20px 6px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.01em}
+.mark{width:32px;height:32px;border-radius:10px;background:linear-gradient(145deg,#3ddc97,#1f7a55);display:grid;place-items:center;box-shadow:0 6px 18px rgba(47,158,110,.45),inset 0 1px 0 rgba(255,255,255,.3)}
+.pillbtn{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;white-space:nowrap;background:rgba(255,255,255,.04);border:1px solid var(--line);padding:5px 10px;border-radius:99px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--live);box-shadow:0 0 8px var(--live);flex:none}
+main{padding:4px 16px calc(var(--bot) + 104px)}
+.view{animation:rise .3s ease both}@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+h1{font-size:28px;line-height:1.1;margin:10px 0 2px;font-weight:800;letter-spacing:-.025em}
+.sub{color:var(--muted);font-size:14px;margin-bottom:16px}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,.008)),var(--card);border:1px solid var(--line);border-radius:22px;padding:16px;margin-bottom:12px}
+.ct{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.07em;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ct .tag{color:var(--live);letter-spacing:0;font-weight:600}
+.link{background:none;border:0;color:var(--live);font:600 14px inherit;font-family:inherit;cursor:pointer;letter-spacing:0;padding:4px 0}
+.hero{position:relative;overflow:hidden;padding:18px}
+.hero.on{border-color:rgba(61,220,151,.4);box-shadow:0 20px 60px -14px var(--glow)}
+.hero.brk{border-color:rgba(110,168,254,.5);box-shadow:0 20px 60px -14px rgba(110,168,254,.3)}
+.ringwrap{display:grid;grid-template-columns:140px minmax(0,1fr);gap:16px;align-items:center}
+.ring{position:relative;width:140px;height:140px}.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .in{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.timer{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1}
+.lbl{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.07em}
+.earn{font-size:clamp(30px,10vw,44px);font-weight:800;color:var(--live);font-variant-numeric:tabular-nums;line-height:1.05;letter-spacing:-.03em}
+.state{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:13px;padding:5px 11px;border-radius:99px;background:rgba(255,255,255,.05);color:var(--muted);margin-bottom:12px}
+.on .state{background:rgba(61,220,151,.12);color:var(--live)}.on .state .dot{animation:pulse 1.6s infinite}
+.brk .state{background:rgba(110,168,254,.14);color:var(--blue)}.brk .state .dot{background:var(--blue);box-shadow:0 0 8px var(--blue)}
+.off .state .dot{background:var(--faint);box-shadow:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 var(--glow)}70%{box-shadow:0 0 0 10px rgba(61,220,151,0)}100%{box-shadow:0 0 0 0 rgba(61,220,151,0)}}
+.small{font-size:12px;color:var(--muted)}
+.warn{font-size:13px;color:var(--gold);margin-top:10px}
+.acts{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-top:16px}
+.big{border:0;border-radius:18px;padding:18px;font:700 19px inherit;font-family:inherit;color:#fff;cursor:pointer;min-height:62px;transition:transform .12s}
+.big:active{transform:scale(.97)}
+.big.in{background:linear-gradient(180deg,#34c58a,#1f8a5e);box-shadow:0 12px 30px rgba(47,158,110,.45),inset 0 1px 0 rgba(255,255,255,.3)}
+.big.out{background:linear-gradient(180deg,#f2555a,#c93c41);box-shadow:0 12px 30px rgba(242,85,90,.35),inset 0 1px 0 rgba(255,255,255,.3)}
+.brkbtn{border:1px solid var(--line);background:var(--card2);color:var(--ink);border-radius:18px;width:62px;cursor:pointer;display:grid;place-items:center}
+.brkbtn:disabled{opacity:.35}
+.brkbtn svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.brkbtn[aria-pressed=true]{background:rgba(110,168,254,.16);border-color:rgba(110,168,254,.55);color:var(--blue)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--live);outline-offset:2px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.stat{background:var(--card2);border-radius:16px;padding:13px}
+.stat .v{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:4px;white-space:nowrap;letter-spacing:-.02em}
+.stat .s{font-size:12px;color:var(--muted)}
+.payday{background:radial-gradient(260px 140px at 100% 0,rgba(110,168,254,.22),transparent),linear-gradient(135deg,#121c22,#11141d);border-color:#2b3445}
+.payday .amt{font-size:34px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 12px;padding:0 16px}.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:11px 14px;min-width:128px}
+.chip .k{font-size:19px;font-weight:700}.chip .t{font-size:12px;color:var(--muted)}
+.fig{position:relative;height:150px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.shift{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border:0;border-top:1px solid var(--line);align-items:center;width:100%;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer}
+.shift:first-child{border-top:0;padding-top:2px}
+.badge{flex:none;width:42px;height:42px;border-radius:13px;background:var(--card2);display:grid;place-content:center;text-align:center;line-height:1.05}
+.badge b{font-size:16px}.badge span{font-size:10px;color:var(--muted);font-weight:600}
+.sinfo{flex:1}.sinfo b{font-weight:600;font-size:15px}.amt2{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.pill{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;background:var(--card2);color:var(--muted);margin-left:6px;font-weight:600;vertical-align:1px}
+.pill.g{background:rgba(61,220,151,.12);color:var(--live)}.pill.y{background:rgba(232,176,75,.14);color:var(--gold)}
+.meter{height:10px;background:var(--card2);border-radius:99px;overflow:hidden;margin:12px 0 6px}
+.meter i{display:block;height:100%;background:linear-gradient(90deg,#2f9e6e,var(--live));border-radius:99px}
+.stub{position:relative;border-radius:22px;padding:20px;margin-bottom:12px;background:radial-gradient(300px 180px at 110% -20%,rgba(255,255,255,.16),transparent),linear-gradient(135deg,#1f8a5e,#145a44 55%,#1b2a4a);box-shadow:0 24px 50px -16px rgba(47,158,110,.45),inset 0 1px 0 rgba(255,255,255,.22)}
+.stub .k{font-size:12px;font-weight:700;letter-spacing:.08em;opacity:.85}.stub .n{font-size:42px;font-weight:800;letter-spacing:-.035em;line-height:1.05;margin:6px 0;font-variant-numeric:tabular-nums}
+.cmp{display:grid;grid-template-columns:44px minmax(0,1fr) 84px;gap:10px;align-items:center;font-size:13px;margin:8px 0}
+.cmp .tr{height:10px;background:var(--card2);border-radius:99px;position:relative}.cmp .tr i{position:absolute;inset:0 auto 0 0;border-radius:99px;background:linear-gradient(90deg,#1f8a5e,var(--live))}
+.seg{display:flex;background:var(--card2);border-radius:14px;padding:4px;gap:4px;margin-bottom:12px}
+.seg button{flex:1;border:0;background:none;color:var(--muted);font:600 13px inherit;font-family:inherit;padding:9px 0;border-radius:10px;cursor:pointer;min-height:40px}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.f{display:block;font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.05em;margin:14px 0 6px}
+.f:first-child{margin-top:0}
+.inp{width:100%;background:var(--card2);border:1px solid var(--line);border-radius:14px;color:var(--ink);font:500 16px inherit;font-family:inherit;padding:12px 14px;min-height:48px;-webkit-appearance:none;appearance:none}
+.inp:focus{outline:none;border-color:var(--brand)}
+select.inp{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 20px) 21px,calc(100% - 15px) 21px;background-size:5px 5px;background-repeat:no-repeat}
+.money{display:flex;align-items:center;gap:8px;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:4px 6px 4px 14px}
+.money:focus-within{border-color:var(--brand)}
+.money span{color:var(--muted);font-weight:700;font-size:22px}
+.money input{flex:1;background:none;border:0;color:var(--ink);font:700 24px inherit;font-family:inherit;padding:8px 0;width:100%}.money input:focus{outline:none}
+.step{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 20px inherit;font-family:inherit;cursor:pointer}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.hint{font-size:12px;color:var(--muted);margin:6px 0 0}
+.save{width:100%;margin-top:14px;border:0;border-radius:16px;padding:14px;font:700 16px inherit;font-family:inherit;color:#fff;background:linear-gradient(180deg,#34c58a,#1f8a5e);cursor:pointer;min-height:52px}
+.ghost{width:100%;margin-top:10px;border:1px solid var(--line);border-radius:16px;padding:13px;font:600 15px inherit;font-family:inherit;color:var(--ink);background:var(--card2);cursor:pointer;min-height:50px}
+.danger{color:var(--red);border-color:rgba(242,85,90,.35);background:rgba(242,85,90,.06)}
+.tog{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.tog:first-child{border-top:0;padding-top:0}
+.sw{width:50px;height:30px;border-radius:99px;background:var(--card2);border:1px solid var(--line);position:relative;cursor:pointer;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#cfd5df;transition:transform .2s}
+.sw[aria-checked=true]{background:var(--brand);border-color:var(--brand)}.sw[aria-checked=true]::after{transform:translateX(20px);background:#fff}
+.empty{text-align:center;color:var(--muted);font-size:14px;padding:14px 6px}
+.steps{margin:0;padding-left:20px;color:var(--muted);font-size:14px}.steps li{margin:4px 0}.steps b{color:var(--ink)}
+.toast{position:fixed;left:50%;translate:-50% 0;width:min(488px,calc(100% - 32px));bottom:calc(var(--bot) + 96px);background:rgba(22,28,34,.97);border:1px solid rgba(61,220,151,.35);color:var(--ink);border-radius:16px;padding:12px 14px;font-size:14px;display:flex;gap:10px;align-items:center;box-shadow:0 16px 40px rgba(0,0,0,.5);transform:translateY(20px);opacity:0;transition:.3s;pointer-events:none;z-index:30}
+.toast.show{transform:none;opacity:1}.toast svg{width:20px;height:20px;stroke:var(--live);fill:none;stroke-width:2.5;flex:none}
+nav{position:fixed;left:50%;translate:-50% 0;width:min(500px,calc(100% - 20px));bottom:calc(var(--bot) + 8px);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:rgba(18,21,28,.86);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:24px;padding:6px;z-index:10}
+nav[hidden]{display:none}
+nav button{background:none;border:0;color:var(--faint);font:600 10.5px inherit;font-family:inherit;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;min-height:54px;cursor:pointer;border-radius:18px;transition:.2s}
+nav button[aria-current=page]{color:var(--live);background:rgba(61,220,151,.09)}
+nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.cash{position:fixed;left:50%;top:var(--y);translate:-50% 0;font:800 30px inherit;font-family:inherit;color:var(--live);pointer-events:none;z-index:31;animation:up 1.4s ease-out forwards}
+@keyframes up{0%{transform:translateY(10px) scale(.8);opacity:0}20%{opacity:1;transform:none}100%{transform:translateY(-90px);opacity:0}}
+.sheetbg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:20;animation:fade .2s ease both}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.sheet{width:100%;max-width:520px;background:var(--elev);border:1px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0;padding:18px 16px calc(var(--bot) + 18px);max-height:92dvh;overflow:auto;animation:slide .25s ease both}
+@keyframes slide{from{transform:translateY(30px)}to{transform:none}}
+.sheet h2{margin:0 0 12px;font-size:20px;font-weight:800;display:flex;justify-content:space-between;align-items:center}
+.x{background:var(--card2);border:0;color:var(--muted);width:34px;height:34px;border-radius:50%;font-size:18px;cursor:pointer}
+.welcome{padding-top:20px}
+.welcome h1{font-size:34px}
+@media(max-width:370px){.ringwrap{grid-template-columns:112px minmax(0,1fr);gap:12px}.ring{width:112px;height:112px}.timer{font-size:21px}.earn{font-size:28px}.stat .v{font-size:18px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="logo"><span class="mark"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>Tally</div>
+    <div class="pillbtn" id="status"><span class="dot"></span><span id="stxt">Saved on this phone</span></div>
+  </header>
+  <main id="view"></main>
+</div>
+<nav id="nav" hidden></nav>
+<div class="toast" id="toast" role="status" aria-live="polite"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg><span id="tmsg"></span></div>
+<input type="file" id="restore" accept=".json,application/json" hidden>
+<script>
+{
+// ---------- helpers ----------
+const KEY = "tally.v1";
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const money = (n, c = true) => (n < 0 ? "−$" : "$") + Math.abs(n).toFixed(c ? 2 : 0).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+const hm = (sec) => Math.floor(sec / 3600) + "h " + String(Math.floor(sec % 3600 / 60)).padStart(2, "0") + "m";
+const hms = (sec) => { sec = Math.max(0, Math.floor(sec)); return Math.floor(sec / 3600) + ":" + String(Math.floor(sec % 3600 / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0"); };
+const DAY = 86400000;
+const sod = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); };
+const addDays = (ms, n) => { const d = new Date(ms); d.setDate(d.getDate() + n); return d.getTime(); };
+const dayDiff = (a, b) => Math.round((sod(b) - sod(a)) / DAY);
+const isoDate = (ms) => { const d = new Date(ms); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const fromIso = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d).getTime(); };
+const localInput = (ms) => isoDate(ms) + "T" + String(new Date(ms).getHours()).padStart(2, "0") + ":" + String(new Date(ms).getMinutes()).padStart(2, "0");
+const fDay = (d) => new Date(d).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+const fShort = (d) => new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+const fTime = (d) => new Date(d).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const num = (v) => Number(String(v).replace(/[$,\s]/g, ""));
+
+// ---------- storage ----------
+function blank() { return { v: 1, profile: null, shifts: [], active: null, actual: {} }; }
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1 && Array.isArray(s.shifts)) return { ...blank(), ...s }; } catch {}
+  return blank();
+}
+let S = load();
+let saveOk = true;
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); saveOk = true; } catch { saveOk = false; toast("Couldn't save on this phone. Download a backup in Settings."); }
+}
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+let tab = "home", range = 14;
+
+// ---------- pay math ----------
+// Every shift's paid time and pay, with optional time-and-a-half after 40 paid hours in a Monday-to-Sunday week.
+const weekStart = (ms) => { const d = sod(ms); return addDays(d, -((new Date(d).getDay() + 6) % 7)); };
+function compute(now) {
+  const P = S.profile, list = S.shifts.map((s) => ({ ...s }));
+  if (S.active) { const a = S.active; list.push({ id: "live", live: true, start: a.start, end: null, brk: a.brk + (a.breakStart ? (now - a.breakStart) / 1000 : 0), rate: a.rate, note: "" }); }
+  list.sort((x, y) => x.start - y.start);
+  const used = {};
+  for (const s of list) {
+    const e = s.end ?? now;
+    s.paid = Math.max(0, (e - s.start) / 1000 - (s.brk || 0));
+    const k = weekStart(s.start), u = used[k] || 0;
+    const reg = P.ot ? Math.max(0, Math.min(s.paid, 40 * 3600 - u)) : s.paid;
+    s.otSec = s.paid - reg;
+    s.gross = (reg + s.otSec * 1.5) * s.rate / 3600;
+    used[k] = u + s.paid;
+  }
+  return list;
+}
+function inRange(list, a, b, now) {
+  let sec = 0, gross = 0;
+  for (const s of list) {
+    const e = s.end ?? now, st = Math.max(s.start, a), en = Math.min(e, b);
+    if (en <= st) continue;
+    const f = (en - st) / Math.max(1, e - s.start);
+    sec += s.paid * f; gross += s.gross * f;
+  }
+  return { sec, gross };
+}
+// Pay periods are fixed-length runs of days from an anchor date; payday is `delay` days after the last day.
+function periodAt(ms, k = 0) {
+  const P = S.profile, anchor = fromIso(P.anchor), len = P.len;
+  const n = Math.floor(dayDiff(anchor, ms) / len) + k;
+  const a = addDays(anchor, n * len), b = addDays(a, len);
+  return { a, b, pay: addDays(b, P.delay - 1), key: isoDate(a) };
+}
+function nextPay(now) {
+  const prev = periodAt(now, -1);
+  return prev.pay >= sod(now) ? prev : periodAt(now);
+}
+function projected(list, p, now) {
+  const done = inRange(list, p.a, p.b, now);
+  if (now >= p.b) return { gross: done.gross, sec: done.sec, final: true };
+  const recent = inRange(list, now - 28 * DAY, now, now).gross / 28;
+  const left = Math.max(0, (p.b - now) / DAY);
+  return { gross: done.gross + recent * left, sofar: done.gross, sec: done.sec, final: false };
+}
+const net = (g) => g * (1 - (S.profile.tax || 0) / 100);
+
+// ---------- icons ----------
+const I = {
+  home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  history: '<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+  analytics: '<path d="M4 20V10M10 20V4M16 20v-8M21 20H3"/>',
+  pay: '<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 15h2"/>',
+  settings: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+};
+const TABS = [["home", "Home"], ["history", "Shifts"], ["analytics", "Analytics"], ["pay", "Pay"], ["settings", "Settings"]];
+$("#nav").innerHTML = TABS.map(([k, l]) => `<button data-tab="${k}"><svg viewBox="0 0 24 24">${I[k]}</svg>${l}</button>`).join("");
+
+// ---------- views ----------
+function ring(frac) {
+  const r = 60, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, frac));
+  return `<svg viewBox="0 0 140 140"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7ef0bd"/><stop offset="1" stop-color="#1f8a5e"/></linearGradient></defs>
+  <circle cx="70" cy="70" r="${r}" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="11"/>
+  <circle id="arc" cx="70" cy="70" r="${r}" fill="none" stroke="url(#rg)" stroke-width="11" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - f)}" style="transition:stroke-dashoffset 1s linear"/></svg>`;
+}
+function hero(list, now) {
+  const P = S.profile, live = list.find((s) => s.live), a = S.active;
+  const today = inRange(list, sod(now), addDays(sod(now), 1), now), goal = P.goal * 3600;
+  const cls = !a ? "off" : a.breakStart ? "on brk" : "on";
+  const long = live && (now - live.start) > 12 * 3600000;
+  return `<section class="card hero ${cls}">
+    <div class="state"><span class="dot"></span>${!a ? "Off the clock" : a.breakStart ? "On break since " + fTime(a.breakStart) : "Clocked in since " + fTime(a.start)}</div>
+    <div class="ringwrap">
+      <div class="ring">${ring(today.sec / goal)}<div class="in"><div class="timer" id="t">${hms(live ? live.paid : 0)}</div><div class="lbl" style="margin-top:6px">${a ? "THIS SHIFT" : "READY"}</div></div></div>
+      <div><div class="lbl">${a ? "EARNED THIS SHIFT" : "EARNED TODAY"}</div><div class="earn" id="e">${money(live ? live.gross : today.gross)}</div>
+      <div class="small" style="margin-top:8px">${money(a ? a.rate : P.rate)}/hr · <span id="gp">${hm(today.sec)}</span> of ${P.goal}h today</div></div>
+    </div>
+    ${long ? `<div class="warn">Still working? You've been clocked in over 12 hours. Clock out, or tap the shift below to fix the time.</div>` : ""}
+    <div class="acts">
+      <button class="big ${a ? "out" : "in"}" id="punch">${a ? "Clock Out" : "Clock In"}</button>
+      <button class="brkbtn" id="brk" aria-label="${a && a.breakStart ? "End break" : "Start break"}" aria-pressed="${!!(a && a.breakStart)}" ${a ? "" : "disabled"}><svg viewBox="0 0 24 24"><path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 3v3M12 3v3"/></svg></button>
+    </div>
+  </section>`;
+}
+function spark(days) {
+  return `<div class="fig" data-area='${JSON.stringify(days.map((d) => +d.gross.toFixed(2)))}' data-labels='${JSON.stringify(days.map((d) => new Date(d.a).toLocaleDateString(undefined, { weekday: "narrow" })))}'><svg></svg></div>`;
+}
+function rows(items) {
+  return items.map((s) => `<button class="shift" data-edit="${esc(s.id)}"><div class="badge"><b>${new Date(s.start).getDate()}</b><span>${new Date(s.start).toLocaleDateString(undefined, { month: "short" }).toUpperCase()}</span></div>
+    <div class="sinfo"><b>${new Date(s.start).toLocaleDateString(undefined, { weekday: "long" })}</b>${s.live ? '<span class="pill g">now</span>' : ""}${!s.live && s.rate !== S.profile.rate ? `<span class="pill">${money(s.rate)}/hr</span>` : ""}${s.otSec > 60 ? '<span class="pill y">OT</span>' : ""}
+    <div class="small">${fTime(s.start)} – ${s.live ? "now" : fTime(s.end)} · ${hm(s.paid)}${s.brk >= 60 ? " · " + Math.round(s.brk / 60) + "m break" : ""}${s.note ? " · " + esc(s.note) : ""}</div></div>
+    <div class="amt2">${money(s.gross)}</div></button>`).join("");
+}
+function home(list, now) {
+  const P = S.profile, t0 = sod(now), ws = weekStart(now);
+  const wk = inRange(list, ws, addDays(ws, 7), now), lastWk = inRange(list, addDays(ws, -7), now - 7 * DAY, now);
+  const np = nextPay(now), pr = projected(list, np, now), dleft = Math.max(0, dayDiff(now, np.pay));
+  const days = Array.from({ length: 7 }, (_, i) => { const a = addDays(ws, i); return { a, ...inRange(list, a, addDays(a, 1), now) }; }).filter((d) => d.a <= now);
+  const done = list.filter((s) => !s.live);
+  let streak = 0; for (let d = inRange(list, t0, addDays(t0, 1), now).sec > 0 ? t0 : addDays(t0, -1); inRange(list, d, addDays(d, 1), now).sec > 0; d = addDays(d, -1)) streak++;
+  const h = new Date(now).getHours(), chg = lastWk.gross ? (wk.gross / lastWk.gross - 1) * 100 : null;
+  const span = (now - np.a) / (np.b - np.a) * 100;
+  return `<h1>Good ${h < 12 ? "morning" : h < 18 ? "afternoon" : "evening"}${P.name ? ", " + esc(P.name) : ""}</h1>
+  <div class="sub">${new Date(now).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</div>
+  ${hero(list, now)}
+  <section class="card payday"><div class="ct"><span>NEXT PAYDAY · ${fDay(np.pay).toUpperCase()}</span><span class="tag" style="color:var(--gold)">${dleft === 0 ? "today" : dleft === 1 ? "tomorrow" : dleft + " days"}</span></div>
+    <div class="amt">${money(P.showNet ? net(pr.gross) : pr.gross)}</div>
+    <div class="small">${pr.final ? (P.showNet ? "Estimated take-home" : "Gross pay") + " for " + fShort(np.a) + " – " + fShort(addDays(np.b, -1)) : (P.showNet ? "Projected take-home" : "Projected gross") + " · " + money(pr.sofar) + " gross so far"}</div>
+    <div class="meter"><i style="width:${Math.min(100, Math.max(0, span)).toFixed(0)}%"></i></div></section>
+  <section class="card"><div class="ct">THIS WEEK ${chg === null ? "" : `<span class="tag" style="${chg >= 0 ? "" : "color:var(--muted)"}">${chg >= 0 ? "▲" : "▼"} ${Math.abs(chg).toFixed(0)}% vs last week</span>`}</div>
+    <div class="grid" style="margin-bottom:10px"><div class="stat"><div class="lbl">EARNED</div><div class="v">${money(wk.gross)}</div></div><div class="stat"><div class="lbl">PAID HOURS</div><div class="v">${hm(wk.sec)}</div></div></div>
+    ${wk.sec > 0 ? spark(days) : `<div class="empty">Clock in to start this week's chart.</div>`}</section>
+  ${done.length ? `<div class="chips">
+    <div class="chip"><div class="k">${streak} day${streak === 1 ? "" : "s"}</div><div class="t">work streak</div></div>
+    <div class="chip"><div class="k">${money(Math.max(...done.map((s) => s.gross)))}</div><div class="t">best shift</div></div>
+    <div class="chip"><div class="k">${hm(done.reduce((a, s) => a + s.paid, 0) / done.length)}</div><div class="t">average shift</div></div>
+    <div class="chip"><div class="k">${money(done.reduce((a, s) => a + s.gross, 0), false)}</div><div class="t">total tracked</div></div>
+  </div>` : ""}
+  <section class="card"><div class="ct">RECENT SHIFTS ${list.length ? '<button class="link" data-tab="history">See all</button>' : ""}</div>${list.length ? rows(list.slice(-4).reverse()) : `<div class="empty">No shifts yet. Tap <b>Clock In</b> when you start work, or add a past shift in the Shifts tab.</div>`}</section>`;
+}
+function history(list) {
+  const items = list.slice().reverse(), groups = {};
+  for (const s of items) { const k = weekStart(s.start); (groups[k] ||= []).push(s); }
+  return `<h1>Shifts</h1><div class="sub">${items.length} shift${items.length === 1 ? "" : "s"} · tap one to edit</div>
+  <button class="save" data-add style="margin:0 0 12px">+ Add a shift</button>
+  ${items.length ? Object.keys(groups).sort((a, b) => b - a).map((k) => { const g = groups[k], tot = g.reduce((a, s) => a + s.gross, 0), sec = g.reduce((a, s) => a + s.paid, 0);
+    return `<section class="card"><div class="ct"><span>WEEK OF ${fShort(+k).toUpperCase()}</span><span style="letter-spacing:0;color:var(--ink)">${hm(sec)} · ${money(tot)}</span></div>${rows(g)}</section>`; }).join("") : `<div class="card empty">Shifts you clock or add show up here.</div>`}`;
+}
+function analytics(list, now) {
+  const t0 = sod(now), days = Array.from({ length: range }, (_, i) => { const a = addDays(t0, -(range - 1 - i)); return { a, ...inRange(list, a, addDays(a, 1), now) }; });
+  const tot = days.reduce((x, d) => ({ sec: x.sec + d.sec, gross: x.gross + d.gross }), { sec: 0, gross: 0 }), worked = days.filter((d) => d.sec > 0).length;
+  const dow = [1, 2, 3, 4, 5, 6, 0].map((w) => { const ds = days.filter((d) => new Date(d.a).getDay() === w && d.sec > 0); return { w, avg: ds.length ? ds.reduce((a, d) => a + d.gross, 0) / ds.length : 0 }; });
+  const mx = Math.max(1, ...dow.map((d) => d.avg));
+  const ot = list.filter((s) => s.start >= days[0].a).reduce((a, s) => a + s.otSec, 0);
+  return `<h1>Analytics</h1><div class="sub">How your hours and pay add up</div>
+  <div class="seg">${[[7, "Week"], [14, "2 weeks"], [30, "Month"], [90, "3 months"]].map(([n, l]) => `<button data-range="${n}" aria-pressed="${range === n}">${l}</button>`).join("")}</div>
+  <section class="card"><div class="ct">EARNINGS <span style="letter-spacing:0;color:var(--ink);font-size:15px">${money(tot.gross)}</span></div>${tot.sec ? spark(days) : `<div class="empty">No hours in this range yet.</div>`}</section>
+  <div class="grid" style="margin-bottom:12px">
+    <div class="stat"><div class="lbl">PAID HOURS</div><div class="v">${hm(tot.sec)}</div>${ot > 60 ? `<div class="s">${hm(ot)} overtime</div>` : ""}</div>
+    <div class="stat"><div class="lbl">AVG / HOUR</div><div class="v">${money(tot.sec ? tot.gross / (tot.sec / 3600) : 0)}</div></div>
+    <div class="stat"><div class="lbl">DAYS WORKED</div><div class="v">${worked}</div><div class="s">of ${range}</div></div>
+    <div class="stat"><div class="lbl">PER DAY WORKED</div><div class="v">${money(worked ? tot.gross / worked : 0)}</div></div></div>
+  <section class="card"><div class="ct">AVERAGE BY WEEKDAY</div>${dow.map((d) => `<div class="cmp"><span class="small">${new Date(2026, 0, 4 + d.w).toLocaleDateString(undefined, { weekday: "short" })}</span><div class="tr"><i style="width:${(d.avg / mx * 100).toFixed(0)}%"></i></div><span style="text-align:right;font-weight:700">${d.avg ? money(d.avg) : "—"}</span></div>`).join("")}</section>
+  <button class="ghost" data-csv style="margin-top:0">Export shifts (CSV)</button>`;
+}
+function payTab(list, now) {
+  const P = S.profile, cur = periodAt(now), pr = projected(list, cur, now), np = nextPay(now), npr = projected(list, np, now);
+  const el = Math.min(P.len, Math.max(1, Math.ceil((now - cur.a) / DAY)));
+  const past = [];
+  for (let k = -1; k >= -8; k--) { const p = periodAt(now, k), g = inRange(list, p.a, p.b, now); if (g.sec > 0 || S.actual[p.key] != null) past.push({ ...p, ...g }); }
+  return `<h1>Pay</h1><div class="sub">Paid every ${P.len === 7 ? "week" : "two weeks"} · ${P.delay} day${P.delay === 1 ? "" : "s"} after each period ends</div>
+  <div class="stub"><div class="k">${npr.final ? "COMING " : "PROJECTED "}${P.showNet ? "TAKE-HOME" : "GROSS"} · ${fDay(np.pay).toUpperCase()}</div><div class="n">${money(P.showNet ? net(npr.gross) : npr.gross)}</div>
+    <div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;opacity:.9"><span>For work ${fShort(np.a)} – ${fShort(addDays(np.b, -1))}</span><span>${P.showNet ? "est. " + P.tax + "% withheld" : ""}</span></div></div>
+  <section class="card"><div class="ct">CURRENT PERIOD <span class="tag">day ${el} of ${P.len}</span></div>
+    <div class="small">${fDay(cur.a)} – ${fDay(addDays(cur.b, -1))} · paid ${fDay(cur.pay)}</div>
+    <div class="meter"><i style="width:${(el / P.len * 100).toFixed(0)}%"></i></div>
+    <div class="grid" style="margin-top:12px"><div class="stat"><div class="lbl">GROSS SO FAR</div><div class="v">${money(pr.sofar ?? pr.gross)}</div></div><div class="stat"><div class="lbl">PROJECTED GROSS</div><div class="v">${money(pr.gross)}</div></div>
+    <div class="stat"><div class="lbl">EST. TAX (${P.tax}%)</div><div class="v">${money(-(pr.gross - net(pr.gross)))}</div></div><div class="stat"><div class="lbl">PAID HOURS</div><div class="v">${hm(pr.sec)}</div></div></div>
+    <p class="hint">Projection = what you've earned so far plus your average from the last 4 weeks for the days left.</p></section>
+  <section class="card"><div class="ct">PAST PAYCHECKS</div>${past.length ? past.map((p) => { const a = S.actual[p.key], e = net(p.gross); return `
+    <button class="shift" data-actual="${p.key}"><div class="badge"><b>${new Date(p.pay).getDate()}</b><span>${new Date(p.pay).toLocaleDateString(undefined, { month: "short" }).toUpperCase()}</span></div><div class="sinfo"><b>${a != null ? money(a) : money(e)}</b>${a != null ? '<span class="pill g">received</span>' : '<span class="pill">estimate</span>'}<div class="small">${fShort(p.a)} – ${fShort(addDays(p.b, -1))} · ${hm(p.sec)} · gross ${money(p.gross)}${a != null ? " · " + (a >= e ? "+" : "−") + money(Math.abs(a - e)).replace(/^−/, "") + " vs estimate" : " · tap to log what you got"}</div></div></button>`; }).join("") : `<div class="empty">Finished pay periods show up here. Tap one to log the amount you actually received.</div>`}</section>`;
+}
+function settings() {
+  const P = S.profile, np = nextPay(Date.now()), standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  return `<h1>Settings</h1><div class="sub">Everything stays on this phone.</div>
+  ${standalone ? "" : `<section class="card"><div class="ct">PUT TALLY ON YOUR HOME SCREEN</div><ol class="steps"><li>Tap the <b>Share</b> button in Safari (square with an arrow).</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Tally from the new icon from now on.</li></ol></section>`}
+  <section class="card"><div class="ct">YOUR PAY</div>
+    <label class="f" for="s-rate">HOURLY RATE</label>
+    <div class="money"><span>$</span><input id="s-rate" inputmode="decimal" value="${P.rate.toFixed(2)}"><button class="step" data-step="-0.25" aria-label="Lower rate">−</button><button class="step" data-step="0.25" aria-label="Raise rate">+</button></div>
+    <p class="hint">New shifts use the new rate. Past shifts keep the rate they were worked at.</p>
+    <div class="row2"><div><label class="f" for="s-len">PAID</label><select class="inp" id="s-len"><option value="7" ${P.len === 7 ? "selected" : ""}>Every week</option><option value="14" ${P.len === 14 ? "selected" : ""}>Every 2 weeks</option></select></div>
+    <div><label class="f" for="s-pay">NEXT PAYDAY</label><input class="inp" type="date" id="s-pay" value="${isoDate(np.pay)}"></div></div>
+    <label class="f" for="s-delay">PAYDAY COMES HOW MANY DAYS AFTER THE PERIOD ENDS?</label><input class="inp" id="s-delay" type="number" inputmode="numeric" min="0" max="30" value="${P.delay}">
+    <div class="row2"><div><label class="f" for="s-tax">TAX ESTIMATE %</label><input class="inp" id="s-tax" type="number" inputmode="decimal" min="0" max="60" value="${P.tax}"></div>
+    <div><label class="f" for="s-goal">DAILY HOURS GOAL</label><input class="inp" id="s-goal" type="number" inputmode="decimal" min="1" max="24" value="${P.goal}"></div></div>
+    <label class="f" for="s-name">YOUR NAME (FOR THE GREETING)</label><input class="inp" id="s-name" maxlength="40" value="${esc(P.name)}" autocomplete="given-name">
+    <button class="save" id="saveSettings">Save</button></section>
+  <section class="card"><div class="ct">PAY RULES</div>
+    <div class="tog"><span>Overtime 1.5× after 40h a week<div class="small">Weeks run Monday to Sunday</div></span><button class="sw" role="switch" data-sw="ot" aria-checked="${!!P.ot}" aria-label="Overtime"></button></div>
+    <div class="tog"><span>Show take-home instead of gross<div class="small">Uses your tax estimate</div></span><button class="sw" role="switch" data-sw="showNet" aria-checked="${!!P.showNet}" aria-label="Show take-home"></button></div></section>
+  <section class="card"><div class="ct">YOUR DATA</div>
+    <p class="small" style="margin:0">Your shifts are stored only on this phone, in Tally. Nothing is sent anywhere. Download a backup now and then (save it to Files or iCloud Drive) so you never lose your history.</p>
+    <button class="ghost" data-backup>Download backup</button>
+    <button class="ghost" data-restore>Restore from backup</button>
+    <button class="ghost" data-csv>Export shifts (CSV for Excel / Sheets)</button>
+    <button class="ghost danger" data-wipe>Erase everything</button></section>
+  <p class="small" style="text-align:center">Tally · ${S.shifts.length} shifts saved${saveOk ? "" : " · <span style='color:var(--red)'>last save failed</span>"}</p>`;
+}
+function welcome() {
+  const fri = addDays(sod(Date.now()), ((5 - new Date().getDay() + 7) % 7) || 7);
+  return `<div class="welcome"><h1>Welcome to Tally</h1><div class="sub">Your own time clock and paycheck tracker. Three quick answers and you're set. You can change any of them later.</div>
+  <section class="card">
+    <label class="f" for="w-rate">WHAT DO YOU MAKE PER HOUR?</label>
+    <div class="money"><span>$</span><input id="w-rate" inputmode="decimal" placeholder="20.00" autocomplete="off"></div>
+    <div class="row2"><div><label class="f" for="w-len">HOW OFTEN ARE YOU PAID?</label><select class="inp" id="w-len"><option value="14">Every 2 weeks</option><option value="7">Every week</option></select></div>
+    <div><label class="f" for="w-pay">NEXT PAYDAY</label><input class="inp" type="date" id="w-pay" value="${isoDate(fri)}"></div></div>
+    <label class="f" for="w-name">YOUR FIRST NAME (OPTIONAL)</label><input class="inp" id="w-name" maxlength="40" autocomplete="given-name">
+    <p class="hint">Tally assumes your pay period ends 5 days before payday and estimates 15% tax. Adjust both in Settings if your job is different.</p>
+    <button class="save" id="start">Start tracking</button>
+  </section>
+  <section class="card"><div class="ct">PRIVATE BY DESIGN</div><p class="small" style="margin:0">No account, no password. Everything you enter stays on this phone.</p></section></div>`;
+}
+
+// ---------- charts ----------
+function drawCharts() {
+  for (const fig of document.querySelectorAll("[data-area]")) {
+    const svg = fig.querySelector("svg"), vals = JSON.parse(fig.dataset.area), labs = JSON.parse(fig.dataset.labels);
+    const draw = () => {
+      const W = svg.clientWidth, H = svg.clientHeight, pb = 20, pt = 12, mx = Math.max(1, ...vals), n = vals.length;
+      if (!W) return;
+      const x = (i) => n === 1 ? W / 2 : 6 + i * (W - 12) / (n - 1), y = (v) => pt + (H - pb - pt) * (1 - v / mx);
+      let d = `M${x(0)},${y(vals[0])}`;
+      for (let i = 1; i < n; i++) { const cx = (x(i - 1) + x(i)) / 2; d += ` C${cx},${y(vals[i - 1])} ${cx},${y(vals[i])} ${x(i)},${y(vals[i])}`; }
+      const step = n > 30 ? 15 : n > 14 ? 5 : 1, last = n - 1;
+      svg.innerHTML = `<defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ddc97" stop-opacity=".4"/><stop offset="1" stop-color="#3ddc97" stop-opacity="0"/></linearGradient></defs>
+        ${[0.5, 1].map((f) => `<line x1="0" x2="${W}" y1="${y(mx * f)}" y2="${y(mx * f)}" stroke="rgba(255,255,255,.06)" stroke-dasharray="3 4"/>`).join("")}
+        <path d="${d} L${x(last)},${H - pb} L${x(0)},${H - pb} Z" fill="url(#ag)"/>
+        <path d="${d}" fill="none" stroke="#3ddc97" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="${x(last)}" cy="${y(vals[last])}" r="5" fill="#3ddc97" stroke="#0a0c10" stroke-width="2"/>
+        <text x="${W - 4}" y="${pt - 1}" text-anchor="end" font-size="11" fill="#8b93a7">${money(mx, false)}</text>
+        ${labs.map((l, i) => (i % step === 0 || i === last) ? `<text x="${x(i)}" y="${H - 4}" text-anchor="middle" font-size="10" fill="${i === last ? "#3ddc97" : "#5b6275"}">${l}</text>` : "").join("")}`;
+    };
+    draw(); new ResizeObserver(draw).observe(svg);
+  }
+}
+
+// ---------- render ----------
+let toastT;
+function toast(m) { $("#tmsg").textContent = m; $("#toast").classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => $("#toast").classList.remove("show"), 2600); }
+const VIEWS = { home, history, analytics, pay: payTab, settings };
+function render() {
+  const now = Date.now();
+  if (!S.profile) { $("#nav").hidden = true; $("#view").innerHTML = `<div class="view">${welcome()}</div>`; return; }
+  $("#nav").hidden = false;
+  const list = compute(now);
+  $("#view").innerHTML = `<div class="view">${VIEWS[tab](list, now)}</div>`;
+  for (const b of document.querySelectorAll("nav button")) b.dataset.tab === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
+  $("#stxt").textContent = S.active ? (S.active.breakStart ? "On break" : "On the clock") : "Saved on this phone";
+  drawCharts();
+}
+function cash(text) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const btn = $("#punch"); if (!btn) return;
+  const r = btn.getBoundingClientRect(), el = document.createElement("span");
+  el.className = "cash"; el.textContent = text; el.style.setProperty("--y", r.top - 30 + "px");
+  document.body.appendChild(el); setTimeout(() => el.remove(), 1450);
+}
+
+// ---------- sheets ----------
+function openSheet(title, body, onReady) {
+  closeSheet();
+  const bg = document.createElement("div");
+  bg.className = "sheetbg"; bg.id = "sheet";
+  bg.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h2>${esc(title)}<button class="x" data-close aria-label="Close">×</button></h2>${body}</div>`;
+  bg.addEventListener("click", (e) => { if (e.target === bg || e.target.closest("[data-close]")) closeSheet(); });
+  document.body.appendChild(bg);
+  onReady && onReady(bg);
+}
+function closeSheet() { const s = $("#sheet"); if (s) s.remove(); }
+
+function editShift(id) {
+  const P = S.profile, now = Date.now();
+  if (id === "live") {
+    const a = S.active;
+    openSheet("Current shift", `
+      <label class="f" for="e-start">STARTED AT</label><input class="inp" type="datetime-local" id="e-start" value="${localInput(a.start)}">
+      <p class="hint">Forgot to clock in on time? Set when you really started.</p>
+      <label class="f" for="e-brk">UNPAID BREAK SO FAR (MINUTES)</label><input class="inp" type="number" inputmode="numeric" min="0" id="e-brk" value="${Math.round(a.brk / 60)}">
+      <button class="save" id="e-save">Save</button>
+      <button class="ghost danger" id="e-cancel">Cancel this shift (don't save it)</button>`, (el) => {
+      el.querySelector("#e-save").onclick = () => {
+        const st = new Date(el.querySelector("#e-start").value).getTime(), brk = Math.max(0, num(el.querySelector("#e-brk").value) || 0) * 60;
+        if (!st || st > Date.now()) return toast("Pick a start time that isn't in the future.");
+        if (Date.now() - st > 36 * 3600000) return toast("That's over 36 hours ago. Clock out and add it as a past shift instead.");
+        a.start = st; a.brk = brk; save(); closeSheet(); render(); toast("Shift updated");
+      };
+      el.querySelector("#e-cancel").onclick = () => { if (confirm("Throw away the shift you're clocked into?")) { S.active = null; save(); closeSheet(); render(); toast("Shift cancelled"); } };
+    });
+    return;
+  }
+  const s = S.shifts.find((x) => x.id === id);
+  const d = s || { start: sod(now) + 9 * 3600000, end: sod(now) + 17 * 3600000, brk: 1800, rate: P.rate, note: "" };
+  if (!s && d.end > now) { d.start -= DAY; d.end -= DAY; }
+  openSheet(s ? "Edit shift" : "Add a shift", `
+    <div class="row2"><div><label class="f" for="e-start">START</label><input class="inp" type="datetime-local" id="e-start" value="${localInput(d.start)}"></div>
+    <div><label class="f" for="e-end">END</label><input class="inp" type="datetime-local" id="e-end" value="${localInput(d.end)}"></div></div>
+    <div class="row2"><div><label class="f" for="e-brk">UNPAID BREAK (MIN)</label><input class="inp" type="number" inputmode="numeric" min="0" id="e-brk" value="${Math.round((d.brk || 0) / 60)}"></div>
+    <div><label class="f" for="e-rate">RATE ($/HR)</label><input class="inp" inputmode="decimal" id="e-rate" value="${d.rate.toFixed(2)}"></div></div>
+    <label class="f" for="e-note">NOTE (OPTIONAL)</label><input class="inp" id="e-note" maxlength="80" value="${esc(d.note)}">
+    <button class="save" id="e-save">${s ? "Save changes" : "Add shift"}</button>
+    ${s ? '<button class="ghost danger" id="e-del">Delete shift</button>' : ""}`, (el) => {
+    el.querySelector("#e-save").onclick = () => {
+      const st = new Date(el.querySelector("#e-start").value).getTime(), en = new Date(el.querySelector("#e-end").value).getTime();
+      const brk = Math.max(0, num(el.querySelector("#e-brk").value) || 0) * 60, rate = num(el.querySelector("#e-rate").value), note = el.querySelector("#e-note").value.trim().slice(0, 80);
+      if (!st || !en) return toast("Fill in both start and end.");
+      if (en <= st) return toast("End has to be after start.");
+      if (en - st > 36 * 3600000) return toast("A shift can be at most 36 hours.");
+      if (en > Date.now() + 60000) return toast("End can't be in the future.");
+      if (brk * 1000 >= en - st) return toast("Break is longer than the shift.");
+      if (!(rate > 0 && rate < 10000)) return toast("Enter a rate like 18.50");
+      const overlap = S.shifts.find((x) => x.id !== id && x.start < en && x.end > st);
+      if (overlap && !confirm(`This overlaps your ${fDay(overlap.start)} shift (${fTime(overlap.start)} – ${fTime(overlap.end)}). Save anyway?`)) return;
+      const rec = { id: s ? s.id : uid(), start: st, end: en, brk, rate: Math.round(rate * 100) / 100, note };
+      if (s) Object.assign(s, rec); else S.shifts.push(rec);
+      S.shifts.sort((x, y) => x.start - y.start);
+      save(); closeSheet(); render(); toast(s ? "Shift saved" : "Shift added");
+    };
+    const del = el.querySelector("#e-del");
+    if (del) del.onclick = () => { if (confirm("Delete this shift? This can't be undone.")) { S.shifts = S.shifts.filter((x) => x.id !== id); save(); closeSheet(); render(); toast("Shift deleted"); } };
+  });
+}
+function logActual(key) {
+  const a = S.actual[key];
+  openSheet("What did you get paid?", `
+    <label class="f" for="a-amt">AMOUNT THAT HIT YOUR ACCOUNT</label>
+    <div class="money"><span>$</span><input id="a-amt" inputmode="decimal" value="${a != null ? a.toFixed(2) : ""}" placeholder="0.00"></div>
+    <p class="hint">Logging real paychecks shows how close Tally's estimates are. Adjust the tax % in Settings if they're off.</p>
+    <button class="save" id="a-save">Save</button>${a != null ? '<button class="ghost" id="a-clear">Clear</button>' : ""}`, (el) => {
+    el.querySelector("#a-save").onclick = () => { const v = num(el.querySelector("#a-amt").value); if (!(v >= 0 && v < 1e6)) return toast("Enter an amount like 1240.55"); S.actual[key] = Math.round(v * 100) / 100; save(); closeSheet(); render(); toast("Paycheck logged"); };
+    const c = el.querySelector("#a-clear"); if (c) c.onclick = () => { delete S.actual[key]; save(); closeSheet(); render(); };
+  });
+}
+
+// ---------- files ----------
+async function shareFile(name, type, text) {
+  const file = new File([text], name, { type });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e.name === "AbortError") return; }
+  }
+  const url = URL.createObjectURL(file), a = document.createElement("a");
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+function csv() {
+  const list = compute(Date.now()).filter((s) => !s.live), q = (v) => `"${String(v).replace(/"/g, '""')}"`;
+  const lines = [["Date", "Start", "End", "Unpaid break (min)", "Paid hours", "Overtime hours", "Rate", "Pay", "Note"].map(q).join(",")];
+  for (const s of list) lines.push([isoDate(s.start), fTime(s.start), fTime(s.end), Math.round(s.brk / 60), (s.paid / 3600).toFixed(2), (s.otSec / 3600).toFixed(2), s.rate.toFixed(2), s.gross.toFixed(2), s.note || ""].map(q).join(","));
+  return lines.join("\n");
+}
+
+// ---------- events ----------
+function readSchedule(len, payStr, delay) {
+  if (!payStr) return null;
+  const pay = fromIso(payStr), last = addDays(pay, -delay);
+  return isoDate(addDays(last, 1 - len));
+}
+document.addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button"); if (!b || b.disabled) return;
+  if (b.id === "start") {
+    const rate = num($("#w-rate").value), len = +$("#w-len").value, anchor = readSchedule(len, $("#w-pay").value, 5);
+    if (!(rate > 0 && rate < 10000)) return toast("Enter your hourly rate, like 18.50");
+    if (!anchor) return toast("Pick your next payday.");
+    S.profile = { name: $("#w-name").value.trim().slice(0, 40), rate: Math.round(rate * 100) / 100, len, anchor, delay: 5, tax: 15, goal: 8, ot: true, showNet: true };
+    save(); tab = "home"; render(); toast("All set. Tap Clock In when you start work.");
+    return;
+  }
+  if (b.dataset.tab) { tab = b.dataset.tab; render(); scrollTo(0, 0); return; }
+  if (b.dataset.range) { range = +b.dataset.range; render(); return; }
+  if (b.dataset.edit) { editShift(b.dataset.edit); return; }
+  if (b.hasAttribute("data-add")) { editShift(null); return; }
+  if (b.dataset.actual) { logActual(b.dataset.actual); return; }
+  if (b.dataset.sw) { S.profile[b.dataset.sw] = !S.profile[b.dataset.sw]; save(); render(); return; }
+  if (b.dataset.step) { const i = $("#s-rate"); i.value = Math.max(0.25, (num(i.value) || 0) + Number(b.dataset.step)).toFixed(2); return; }
+  if (b.id === "punch") {
+    const now = Date.now();
+    if (S.active) {
+      const a = S.active, brk = a.brk + (a.breakStart ? (now - a.breakStart) / 1000 : 0);
+      if (now - a.start < 60000 && !confirm("You clocked in less than a minute ago. Save this shift anyway?")) { S.active = null; save(); render(); toast("Shift discarded"); return; }
+      const rec = { id: uid(), start: a.start, end: now, brk, rate: a.rate, note: "" };
+      S.shifts.push(rec); S.active = null; save();
+      const earned = compute(now).find((s) => s.id === rec.id).gross;
+      render(); toast(`Clocked out · ${money(earned)} earned`); cash("+" + money(earned));
+    } else {
+      S.active = { start: now, rate: S.profile.rate, brk: 0, breakStart: null }; save(); render(); toast("Clocked in at " + fTime(now));
+    }
+    return;
+  }
+  if (b.id === "brk" && S.active) {
+    const now = Date.now(), a = S.active;
+    if (a.breakStart) { a.brk += (now - a.breakStart) / 1000; a.breakStart = null; toast("Break over · back on the clock"); }
+    else { a.breakStart = now; toast("Break started · pay paused"); }
+    save(); render(); return;
+  }
+  if (b.id === "saveSettings") {
+    const P = S.profile, rate = num($("#s-rate").value), len = +$("#s-len").value, delay = Math.round(num($("#s-delay").value)), tax = num($("#s-tax").value), goal = num($("#s-goal").value);
+    if (!(rate > 0 && rate < 10000)) return toast("Enter a rate like 18.50");
+    if (!(delay >= 0 && delay <= 30)) return toast("Payday delay should be 0–30 days.");
+    if (!(tax >= 0 && tax <= 60)) return toast("Tax estimate should be 0–60%.");
+    if (!(goal >= 1 && goal <= 24)) return toast("Daily goal should be 1–24 hours.");
+    const anchor = readSchedule(len, $("#s-pay").value, delay); if (!anchor) return toast("Pick your next payday.");
+    Object.assign(P, { rate: Math.round(rate * 100) / 100, len, delay, tax, goal, anchor, name: $("#s-name").value.trim().slice(0, 40) });
+    save(); render(); toast("Saved"); return;
+  }
+  if (b.hasAttribute("data-csv")) { if (!S.shifts.length) return toast("No shifts to export yet."); await shareFile(`tally-shifts-${isoDate(Date.now())}.csv`, "text/csv", csv()); return; }
+  if (b.hasAttribute("data-backup")) { await shareFile(`tally-backup-${isoDate(Date.now())}.json`, "application/json", JSON.stringify(S, null, 1)); return; }
+  if (b.hasAttribute("data-restore")) { $("#restore").click(); return; }
+  if (b.hasAttribute("data-wipe")) {
+    if (confirm("Erase all shifts and settings from this phone? Download a backup first if you might want them.") && confirm("Last chance: erase everything?")) { localStorage.removeItem(KEY); S = blank(); render(); toast("Everything erased"); }
+    return;
+  }
+});
+$("#restore").addEventListener("change", async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!d || d.v !== 1 || !Array.isArray(d.shifts) || !d.profile) throw 0;
+    const ok = d.shifts.every((s) => s && typeof s.id === "string" && Number.isFinite(s.start) && Number.isFinite(s.end) && s.end > s.start && Number.isFinite(s.rate));
+    if (!ok) throw 0;
+    if (!confirm(`Replace what's on this phone with the backup (${d.shifts.length} shifts)?`)) return;
+    S = { ...blank(), ...d }; save(); render(); toast("Backup restored");
+  } catch { toast("That file isn't a Tally backup."); }
+});
+
+// live clock
+setInterval(() => {
+  if (!S.profile || !S.active || tab !== "home" || $("#sheet")) return;
+  const now = Date.now(), list = compute(now), live = list.find((s) => s.live), today = inRange(list, sod(now), addDays(sod(now), 1), now);
+  if ($("#t")) $("#t").textContent = hms(live.paid);
+  if ($("#e")) $("#e").textContent = money(live.gross);
+  if ($("#gp")) $("#gp").textContent = hm(today.sec);
+  const arc = $("#arc"); if (arc) { const c = 2 * Math.PI * 60; arc.setAttribute("stroke-dashoffset", c * (1 - Math.min(1, today.sec / (S.profile.goal * 3600)))); }
+}, 1000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("#sheet")) { S = load(); render(); } });
+addEventListener("storage", (e) => { if (e.key === KEY) { S = load(); render(); } });
+if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+render();
+}
+</script>
+</body>
+</html>
